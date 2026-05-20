@@ -159,7 +159,33 @@ Success response (`200 OK`):
 ]
 ```
 
-### C. Get One Course
+### C. Get Course Statistics
+
+- Method: `GET`
+- URL: `/api/courses/stats`
+
+This endpoint returns a summary of how many courses exist and how many belong to each allowed status.
+
+Example command:
+
+```bash
+curl http://127.0.0.1:5000/api/courses/stats
+```
+
+Success response (`200 OK`):
+
+```json
+{
+  "total_courses": 3,
+  "courses_by_status": {
+    "Completed": 1,
+    "In Progress": 1,
+    "Not Started": 1
+  }
+}
+```
+
+### D. Get One Course
 
 - Method: `GET`
 - URL: `/api/courses/<id>`
@@ -178,7 +204,7 @@ If not found (`404 Not Found`):
 }
 ```
 
-### D. Update Course
+### E. Update Course
 
 - Method: `PUT`
 - URL: `/api/courses/<id>`
@@ -203,7 +229,7 @@ curl -X PUT http://127.0.0.1:5000/api/courses/1 \
   -d "{\"name\":\"Flask Fundamentals - Updated\",\"description\":\"Build full CRUD APIs with Flask\",\"target_date\":\"2026-06-20\",\"status\":\"In Progress\"}"
 ```
 
-### E. Delete Course
+### F. Delete Course
 
 - Method: `DELETE`
 - URL: `/api/courses/<id>`
@@ -230,10 +256,25 @@ Suggested test flow:
 
 1. Create a course (`POST /api/courses`)
 2. List all courses (`GET /api/courses`)
-3. Get one course by id (`GET /api/courses/1`)
-4. Update it (`PUT /api/courses/1`)
-5. Delete it (`DELETE /api/courses/1`)
-6. Try fetching it again to confirm `404`
+3. Check statistics (`GET /api/courses/stats`) and confirm the new course appears in the correct status bucket
+4. Get one course by id (`GET /api/courses/1`)
+5. Update it (`PUT /api/courses/1`) and change the status
+6. Check statistics again (`GET /api/courses/stats`) and confirm the status counts changed as expected
+7. Delete it (`DELETE /api/courses/1`)
+8. Check statistics one more time (`GET /api/courses/stats`) and confirm `total_courses` decreased
+9. Try fetching it again to confirm `404`
+
+Statistics endpoint test:
+
+```bash
+curl http://127.0.0.1:5000/api/courses/stats
+```
+
+What to verify:
+
+- `total_courses` matches the number of items returned by `GET /api/courses`
+- `courses_by_status` includes `Completed`, `In Progress`, and `Not Started`
+- each status count changes correctly after updating or deleting a course
 
 Validation tests:
 
