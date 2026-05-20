@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from flask import Flask, jsonify, request
+from werkzeug.exceptions import HTTPException
 
 app = Flask(__name__)
 
@@ -17,10 +18,15 @@ DATA_FILE = Path(__file__).parent / "courses.json"
 ALLOWED_STATUSES = {"Not Started", "In Progress", "Completed"}
 REQUIRED_FIELDS = ["name", "description", "target_date", "status"]
 COURSE_NOT_FOUND = "Course not found"
+CORS_ALLOWED_ORIGIN = "*"
 
 
 class DataFileError(Exception):
     """Raised when reading/writing the JSON file fails."""
+
+
+class ValidationError(Exception):
+    """Raised when request payload validation fails."""
 
 
 def ensure_data_file_exists() -> None:
@@ -62,7 +68,13 @@ def next_course_id(courses: list[dict[str, Any]]) -> int:
     """Generate the next numeric id, starting from 1."""
     if not courses:
         return 1
-    return max(int(course.get("id", 0)) for course in courses) + 1
+
+    try:
+        max_id = max(int(course.get("id", 0)) for course in courses)
+    except (TypeError, ValueError) as exc:
+        raise DataFileError(f"Invalid course id in data file: {exc}") from exc
+
+    return max_id + 1
 
 
 def validate_date(date_value: str) -> bool:
@@ -74,8 +86,11 @@ def validate_date(date_value: str) -> bool:
         return False
 
 
-def validate_course_payload(payload: dict[str, Any]) -> tuple[bool, str]:
+def validate_course_payload(payload: Any) -> tuple[bool, str]:
     """Validate required fields and allowed values for create/update."""
+    if not isinstance(payload, dict):
+        return False, "Request body must be a JSON object"
+
     missing_fields = [field for field in REQUIRED_FIELDS if field not in payload]
     if missing_fields:
         return False, f"Missing required fields: {', '.join(missing_fields)}"
@@ -100,7 +115,12 @@ def validate_course_payload(payload: dict[str, Any]) -> tuple[bool, str]:
 def find_course(courses: list[dict[str, Any]], course_id: int) -> dict[str, Any] | None:
     """Find and return one course by id."""
     for course in courses:
-        if int(course.get("id", 0)) == course_id:
+        try:
+            parsed_id = int(course.get("id", 0))
+        except (TypeError, ValueError) as exc:
+            raise DataFileError(f"Invalid course id in data file: {exc}") from exc
+
+        if parsed_id == course_id:
             return course
     return None
 
@@ -109,6 +129,24 @@ def find_course(courses: list[dict[str, Any]], course_id: int) -> dict[str, Any]
 def handle_data_file_error(error: DataFileError):
     """Return a clear 500 response when file operations fail."""
     return jsonify({"error": str(error)}), 500
+
+
+@app.errorhandler(Exception)
+def handle_unexpected_error(error: Exception):
+    """Ensure all unhandled failures return consistent JSON errors."""
+    if isinstance(error, HTTPException):
+        status_code = error.code or 500
+        return jsonify({"error": error.description}), status_code
+    return jsonify({"error": "Internal server error"}), 500
+
+
+@app.after_request
+def add_cors_headers(response):
+    """Allow the static frontend to call this API from a different origin."""
+    response.headers["Access-Control-Allow-Origin"] = CORS_ALLOWED_ORIGIN
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS"
+    return response
 
 
 @app.post("/api/courses")
@@ -202,7 +240,11 @@ def delete_course(course_id: int):
     if not course:
         return jsonify({"error": COURSE_NOT_FOUND}), 404
 
-    updated_courses = [item for item in courses if int(item.get("id", 0)) != course_id]
+    try:
+        updated_courses = [item for item in courses if int(item.get("id", 0)) != course_id]
+    except (TypeError, ValueError) as exc:
+        raise DataFileError(f"Invalid course id in data file: {exc}") from exc
+
     save_courses(updated_courses)
     return jsonify({"message": f"Course {course_id} deleted"})
 

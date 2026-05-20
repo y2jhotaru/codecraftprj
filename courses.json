@@ -1,1 +1,18 @@
-[]
+[
+  {
+    "id": 1,
+    "name": "Python Basics",
+    "description": "Learn Python fundamentals",
+    "target_date": "2025-12-31",
+    "status": "Not Started",
+    "created_at": "2026-05-20T00:59:14.184462+00:00"
+  },
+  {
+    "id": 2,
+    "name": "Advanced Javascript",
+    "description": "A very intensive course with Javascript development",
+    "target_date": "2026-05-27",
+    "status": "In Progress",
+    "created_at": "2026-05-20T01:04:47.627388+00:00"
+  }
+]
